@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        run: |
+          flutter create --platforms=android --org com.karrasi --project-name karrasi .
+          rm -rf test
+
+      - name: Android settings (app label)
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="كراسي"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Download Tajawal font (optional, falls back to system font)
+        run: |
+          mkdir -p assets/fonts
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal
+          if curl -fsSL "$base/Tajawal-Regular.ttf" -o assets/fonts/Tajawal-Regular.ttf && curl -fsSL "$base/Tajawal-Bold.ttf" -o assets/fonts/Tajawal-Bold.ttf; then
+            printf '  fonts:\n    - family: Tajawal\n      fonts:\n        - asset: assets/fonts/Tajawal-Regular.ttf\n        - asset: assets/fonts/Tajawal-Bold.ttf\n          weight: 700\n' >> pubspec.yaml
+          else
+            echo "Font download failed, using system font"
+          fi
+
+      - run: flutter pub get
+
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: karrasi-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
