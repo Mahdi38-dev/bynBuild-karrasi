@@ -29,6 +29,32 @@ jobs:
         run: |
           sed -i 's/android:label="[^"]*"/android:label="كراسي"/' android/app/src/main/AndroidManifest.xml
 
+      - name: Force compileSdk 36 on all plugins
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/compile-sdk.gradle" << 'EOF'
+          allprojects { p ->
+              def fix = {
+                  def android = p.extensions.findByName('android')
+                  if (android == null) return
+                  def cur = null
+                  try { cur = android.compileSdk } catch (Throwable t) {}
+                  if (cur == null || cur < 36) {
+                      try {
+                          android.compileSdk = 36
+                      } catch (Throwable t) {
+                          try { android.compileSdkVersion(36) } catch (Throwable t2) {}
+                      }
+                  }
+              }
+              if (p.state.executed) {
+                  fix()
+              } else {
+                  p.afterEvaluate { fix() }
+              }
+          }
+          EOF
+
       - name: Download Tajawal font (optional, falls back to system font)
         run: |
           mkdir -p assets/fonts
